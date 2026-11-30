@@ -1572,11 +1572,19 @@ document.addEventListener('visibilitychange', sincronizar);
 window.addEventListener('focus', sincronizar);
 
 /* ───────── início ───────── */
+/* volta da autorização do Bling (?code=...&state=bling-...): repassa ao servidor e limpa o endereço */
+function blingRetorno() {
+  const q = new URLSearchParams(location.search);
+  if (!q.get('code') || !/^bling-/.test(q.get('state') || '')) return;
+  history.replaceState(null, '', location.pathname);
+  api('blingConectar', q.get('code'), q.get('state')).then(() => toast('Bling conectado ✓')).catch(err => toast(erroTexto(err)));
+}
 async function iniciar() {
   if (!S.token) { mostrarEntrada(''); return; }
   $('#cal').innerHTML = '<div class="skel"></div>';
   try {
     const r = await api('carregar');
+    blingRetorno();
     S.eu = r.eu; S.equipe = r.equipe; S.coments = r.comentarios || {}; S.agora = r.agora; S.refs = r.referencias || []; S.receb = r.recebidos || []; S.ideias = r.ideias || []; S.infs = r.influenciadores || [];
     r.posts.forEach(p => S.posts.set(p.id, p));
     $('#meAv').textContent = iniciais(S.eu.email); $('#meAv').title = S.eu.nome;
