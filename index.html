@@ -384,6 +384,7 @@ button.av{border:0;cursor:pointer;padding:0}
   <section class="bloco" id="infContratos" hidden></section>
   <section class="bloco" id="infChegou" hidden></section>
   <section class="bloco" id="infCobrar"></section>
+  <section class="bloco" id="infAguardando" hidden></section>
   <section class="bloco" id="infCombinou" hidden></section>
   <div class="pg-top" style="align-items:center"><div class="filtros" id="infEtapas" role="group" aria-label="Etapa do funil"></div>
     <input class="busca" type="search" id="infBusca" placeholder="Buscar nome, @ ou cupom" aria-label="Buscar"></div>
@@ -1014,6 +1015,12 @@ function precisaCobrar(x) {
   if (x.voltaEm && diasPara(x.voltaEm) > 0) return false; // combinou uma data: só volta nesse dia
   return !(x.cobradoEm && diasDesde(x.cobradoEm) < 3);
 }
+const REDES = ['Instagram', 'TikTok', 'Os dois'];
+const redeDe = x => x.rede || (x.tiktok && x.instagram ? 'Os dois' : x.tiktok ? 'TikTok' : 'Instagram');
+const pedidoPost = x => ({ Instagram: 'Consegue postar um Reel ou uns Stories marcando @wearehow__ esta semana?',
+  TikTok: 'Consegue postar um vídeo no TikTok marcando a HOW esta semana?',
+  'Os dois': 'Consegue postar um Reel no Insta ou um vídeo no TikTok marcando a HOW esta semana?' })[redeDe(x)];
+const selRede = x => '<select data-irede="' + esc(x.id) + '" aria-label="Rede principal de ' + esc(x.nome) + '" title="Rede principal">' + REDES.map(r => '<option' + (r === redeDe(x) ? ' selected' : '') + '>' + r + '</option>').join('') + '</select>';
 function primeiroNome(n) { return String(n || '').replace(/\(.*?\)/g, '').trim().split(/\s+/)[0] || ''; }
 function mensagemCobranca(x) {
   const n = primeiroNome(x.nome);
@@ -1022,7 +1029,7 @@ function mensagemCobranca(x) {
   const d = diasDesde(baseCobranca(x));
   if (x.recebidoEm)
     return 'Oi, ' + n + '! Tudo bem? Aqui é a Manu, da HOW 💚\nSeu kit chegou no dia ' + dm(x.recebidoEm) + '. Já deu pra provar?\n' +
-      'A gente ia amar ver você usando no dia a dia! Consegue postar um Reel ou uns Stories marcando @wearehow__ esta semana?\n' +
+      'A gente ia amar ver você usando no dia a dia! ' + pedidoPost(x) + '\n' +
       'Quando postar, me manda os conteúdos por aqui também 💚\nSe quiser ideia, te mando o briefing da semana. Qualquer coisa, tô por aqui!';
   if (/aguardando/i.test(x.entrega || ''))
     return 'Oi, ' + n + '! Tudo bem? Aqui é a Manu, da HOW 💚\nSeu kit saiu daqui no dia ' + dm(x.kitEm) + ' e quero ter certeza de que chegou certinho. Já recebeu?';
@@ -1030,12 +1037,12 @@ function mensagemCobranca(x) {
     return 'Oi, ' + n + '! Tudo bem? Aqui é a Manu, da HOW 💚\nEntrei agora no time e estou falando com todo mundo que recebeu kit. Você curtiu o HOW?\n' +
       'Se fizer sentido pra você, a gente ia amar um Reel ou uns Stories marcando @wearehow__. Te mando o briefing da semana com umas ideias, pode ser?';
   return 'Oi, ' + n + '! Tudo bem? Aqui é a Manu, da HOW 💚\nSeu kit saiu no dia ' + dm(x.kitEm) + '. Já deu pra provar?\n' +
-    'A gente ia amar ver você usando no dia a dia! Consegue postar um Reel ou uns Stories marcando @wearehow__ esta semana?\n' +
+    'A gente ia amar ver você usando no dia a dia! ' + pedidoPost(x) + '\n' +
     'Quando postar, me manda os conteúdos por aqui também 💚\nSe quiser ideia, te mando o briefing da semana. Qualquer coisa, tô por aqui!';
 }
 const msgBoasVindas = x => (diasDesde(x.recebidoEm) > 3
   // chegou há mais de 3 dias: confirma e já lembra do combinado
-  ? 'Oi, ' + primeiroNome(x.nome) + '! Tudo bem? Aqui é a Manu, da HOW 💚\nVi que seu kit chegou! Já deu pra testar?\nQuando postar, lembra de marcar a @wearehow__, usar seu link e me mandar os conteúdos por aqui 😊'
+  ? 'Oi, ' + primeiroNome(x.nome) + '! Tudo bem? Aqui é a Manu, da HOW 💚\nVi que seu kit chegou! Já deu pra testar?\nQuando postar, lembra de marcar ' + (redeDe(x) === 'Instagram' ? 'a @wearehow__' : 'a HOW') + ', usar seu link e me mandar os conteúdos por aqui 😊'
   : 'Oi, ' + primeiroNome(x.nome) + '! Tudo bem? Aqui é a Manu, da HOW 💚\nVi aqui que seu kit chegou! Chegou tudo certo com os produtos?');
 const msgResposta = () => 'Que bom! Espero que goste e aproveite os produtos 💚 Qualquer dúvida, é só me chamar por aqui.';
 function placar() {
@@ -1071,11 +1078,12 @@ function linhaInf(x, modo) {
   if ((x.arquivos || []).length || x.pastaUrl) fatos.push((x.arquivos || []).length + ' arquivo' + ((x.arquivos || []).length === 1 ? '' : 's') + ' na pasta' + (x.pastaUrl ? ' · <a href="' + esc(x.pastaUrl) + '" target="_blank" rel="noopener">abrir ↗</a>' : ''));
   if (x.contratoFim) { const f = diasPara(x.contratoFim); fatos.push('<span class="' + (f <= 10 ? 'atraso' : '') + '">Contrato ' + (f < 0 ? 'vencido há ' + (-f) + ' dias' : 'acaba em ' + f + ' dias') + '</span>'); }
   if (x.cupom) fatos.push('Cupom ' + esc(x.cupom) + ' · ' + (Number(x.vendas) || 0) + ' venda' + (Number(x.vendas) === 1 ? '' : 's'));
+  if (modo === 'aguardando') fatos.push('Cobrei ' + (diasDesde(x.cobradoEm) === 0 ? 'hoje' : 'há ' + diasDesde(x.cobradoEm) + ' dia' + (diasDesde(x.cobradoEm) > 1 ? 's' : '')));
   if (x.resposta) fatos.push('<span class="resp">💬 “' + esc(x.resposta) + '” · ' + dm(x.respostaEm) + (x.voltaEm ? ' · cobrar ' + (diasPara(x.voltaEm) > 0 ? 'em ' + dm(x.voltaEm) : 'hoje') : '') + '</span>');
   if (x.autorizadoEm) fatos.push('<span style="color:var(--st-ok);font-weight:600">Autorizado até ' + dm(iso(addDays(parse(x.autorizadoEm), 90))) + '</span>');
   let ac = '';
   if (modo === 'chegou') {
-    ac = '<button class="mini pri" type="button" data-imsg="' + esc(x.id) + '" data-itipo="boas">' + (S.infMsg === x.id ? 'Copiar de novo' : 'Copiar mensagem') + '</button>' +
+    ac = selRede(x) + '<button class="mini pri" type="button" data-imsg="' + esc(x.id) + '" data-itipo="boas">' + (S.infMsg === x.id ? 'Copiar de novo' : 'Copiar mensagem') + '</button>' +
       '<button class="mini" type="button" data-iresp="' + esc(x.id) + '">Copiar resposta</button>' +
       '<button class="mini" type="button" data-iacao="boasvindas" data-iid="' + esc(x.id) + '">Enviei</button>' +
       '<button class="mini" type="button" data-iresposta="' + esc(x.id) + '">Anotar resposta</button>';
@@ -1083,15 +1091,18 @@ function linhaInf(x, modo) {
     ac = '<button class="mini pri" type="button" data-ieditar="' + esc(x.id) + '">Renovar (editar datas)</button>' +
       '<button class="mini del" type="button" data-iencerrar="' + esc(x.id) + '">Encerrar</button>';
   } else if (modo === 'cobrar') {
-    ac = '<button class="mini pri" type="button" data-imsg="' + esc(x.id) + '">' + (S.infMsg === x.id ? 'Copiar de novo' : 'Copiar mensagem') + '</button>' +
+    ac = selRede(x) + '<button class="mini pri" type="button" data-imsg="' + esc(x.id) + '">' + (S.infMsg === x.id ? 'Copiar de novo' : 'Copiar mensagem') + '</button>' +
       '<button class="mini" type="button" data-iacao="cobrei" data-iid="' + esc(x.id) + '">Cobrei</button>' +
       '<button class="mini" type="button" data-ipost="' + esc(x.id) + '">Postou</button>' +
       '<button class="mini" type="button" data-iresposta="' + esc(x.id) + '">Anotar resposta</button>';
+  } else if (modo === 'aguardando') {
+    ac = selRede(x) + '<button class="mini pri" type="button" data-iresposta="' + esc(x.id) + '">Anotar resposta</button>' +
+      '<button class="mini" type="button" data-ipost="' + esc(x.id) + '">Postou</button>';
   } else if (modo === 'combinou') {
     ac = '<button class="mini" type="button" data-ipost="' + esc(x.id) + '">Postou</button>' +
       '<button class="mini" type="button" data-iresposta="' + esc(x.id) + '">Mudar resposta</button>';
   } else {
-    ac = '<select data-ietapa="' + esc(x.id) + '" aria-label="Etapa de ' + esc(x.nome) + '">' + ETAPAS_INF.map(e => '<option' + (e === x.etapa ? ' selected' : '') + '>' + e + '</option>').join('') + '</select>';
+    ac = selRede(x) + '<select data-ietapa="' + esc(x.id) + '" aria-label="Etapa de ' + esc(x.nome) + '">' + ETAPAS_INF.map(e => '<option' + (e === x.etapa ? ' selected' : '') + '>' + e + '</option>').join('') + '</select>';
     if (idxEtapa(x.etapa) < idxEtapa('Kit enviado') && !x.kitEm) ac += '<button class="mini pri" type="button" data-iacao="kit" data-iid="' + esc(x.id) + '">Kit enviado</button>';
     if (x.kitEm && !x.recebidoEm && !postou(x)) ac += '<button class="mini" type="button" data-iacao="chegou" data-iid="' + esc(x.id) + '">Chegou</button>';
     ac += '<button class="mini" type="button" data-ipost="' + esc(x.id) + '">Postou</button>';
@@ -1126,6 +1137,10 @@ function renderInf() {
   $('#infChegou').hidden = !chegou.length;
   $('#infChegou').innerHTML = '<h2>Kit chegou: confirmar e lembrar do combinado · ' + chegou.length + '<small>Para todo kit, novo ou não. Se chegou há mais de 3 dias, a mensagem já lembra do post. Os 7 dias para cobrar contam a partir da chegada.</small></h2>' + chegou.map(x => linhaInf(x, 'chegou')).join('');
   const cobrar = doTipo().filter(precisaCobrar).sort((a, b) => (a.kitEm < b.kitEm ? 1 : -1)); // kit mais recente primeiro: é quem tem mais chance de postar
+  const aguardando = ativos().filter(x => x.cobradoEm && diasDesde(x.cobradoEm) < 3 && !postou(x) && !(x.voltaEm && diasPara(x.voltaEm) > 0) && !(x.respostaEm && x.respostaEm >= x.cobradoEm))
+    .sort((a, b) => a.cobradoEm < b.cobradoEm ? 1 : -1);
+  $('#infAguardando').hidden = !aguardando.length;
+  $('#infAguardando').innerHTML = '<h2>Cobrei, esperando resposta · ' + aguardando.length + '<small>Quem você cobrou nos últimos 3 dias. Quando a pessoa responder no WhatsApp, clique em "Anotar resposta". Quem não responder volta para "Cobrar hoje".</small></h2>' + aguardando.map(x => linhaInf(x, 'aguardando')).join('');
   const combinou = ativos().filter(x => x.voltaEm && diasPara(x.voltaEm) > 0 && !postou(x)).sort((a, b) => a.voltaEm < b.voltaEm ? -1 : 1);
   $('#infCombinou').hidden = !combinou.length;
   $('#infCombinou').innerHTML = '<h2>Combinaram uma data · ' + combinou.length + '<small>Quem respondeu e disse quando vai postar. Cada pessoa volta para "Cobrar hoje" no dia anotado, com a resposta dela.</small></h2>' + combinou.map(x => linhaInf(x, 'combinou')).join('');
@@ -1194,6 +1209,7 @@ $('#infPastas').addEventListener('click', async e => {
 });
 $('#infBusca').addEventListener('input', e => { S.infBusca = e.target.value; renderInf(); });
 $('#areaInf').addEventListener('change', e => {
+  const sr = e.target.closest('[data-irede]'); if (sr) { acaoInf(sr.dataset.irede, 'rede', sr.value, 'Rede principal: ' + sr.value + '. A mensagem já muda.'); return; }
   const sel = e.target.closest('[data-ietapa]');
   if (sel) acaoInf(sel.dataset.ietapa, 'etapa', sel.value, 'Etapa: ' + sel.value);
 });
@@ -1234,7 +1250,7 @@ $('#areaInf').addEventListener('click', async e => {
   const a = e.target.closest('[data-iacao]');
   if (a) {
     a.disabled = true;
-    const msgs = { kit: 'Kit enviado hoje', chegou: 'Kit chegou hoje. Mande as boas-vindas.', boasvindas: 'Anotado. A cobrança do post conta 7 dias a partir da chegada.', autorizou: 'Autorizado por 90 dias', cobrei: 'Anotado. Volta para a lista em 3 dias.' };
+    const msgs = { kit: 'Kit enviado hoje', chegou: 'Kit chegou hoje. Mande as boas-vindas.', boasvindas: 'Anotado. A cobrança do post conta 7 dias a partir da chegada.', autorizou: 'Autorizado por 90 dias', cobrei: 'Anotado. A pessoa está em "Cobrei, esperando resposta".' };
     acaoInf(a.dataset.iid, a.dataset.iacao, a.dataset.iacao === 'kit' ? hojeIso() : '', msgs[a.dataset.iacao]);
   }
 });
