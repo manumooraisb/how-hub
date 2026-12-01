@@ -1028,7 +1028,10 @@ function mensagemCobranca(x) {
     'A gente ia amar ver você usando no dia a dia! Consegue postar um Reel ou uns Stories marcando @wearehow__ esta semana?\n' +
     'Se quiser ideia, te mando o briefing da semana. Qualquer coisa, tô por aqui!';
 }
-const msgBoasVindas = x => 'Oi, ' + primeiroNome(x.nome) + '! Tudo bem? Aqui é a Manu, da HOW 💚\nVi aqui que seu kit chegou! Chegou tudo certo com os produtos?';
+const msgBoasVindas = x => (diasDesde(x.recebidoEm) > 3
+  // chegou há mais de 3 dias: confirma e já lembra do combinado
+  ? 'Oi, ' + primeiroNome(x.nome) + '! Tudo bem? Aqui é a Manu, da HOW 💚\nVi que seu kit chegou! Já deu pra testar?\nQuando postar, lembra de marcar a @wearehow__ e usar seu link 😊'
+  : 'Oi, ' + primeiroNome(x.nome) + '! Tudo bem? Aqui é a Manu, da HOW 💚\nVi aqui que seu kit chegou! Chegou tudo certo com os produtos?');
 const msgResposta = () => 'Que bom! Espero que goste e aproveite os produtos 💚 Qualquer dúvida, é só me chamar por aqui.';
 function placar() {
   const at = ativos();
@@ -1108,7 +1111,7 @@ function renderInf() {
   $('#infContratos').innerHTML = '<h2>Contratos vencendo · ' + venc.length + '<small>Faltam 45 dias ou menos. Veja o que a pessoa entregou e decida renovar ou encerrar.</small></h2>' + venc.map(x => linhaInf(x, 'contrato')).join('');
   const chegou = doTipo().filter(x => x.situacao === 'ativo' && x.recebidoEm && !x.boasVindasEm && !postou(x)).sort((a, b) => (a.recebidoEm < b.recebidoEm ? 1 : -1));
   $('#infChegou').hidden = !chegou.length;
-  $('#infChegou').innerHTML = '<h2>Kit chegou: mandar boas-vindas · ' + chegou.length + '<small>Pergunte se chegou tudo certo. Os 7 dias para cobrar o post contam a partir da chegada.</small></h2>' + chegou.map(x => linhaInf(x, 'chegou')).join('');
+  $('#infChegou').innerHTML = '<h2>Kit chegou: confirmar e lembrar do combinado · ' + chegou.length + '<small>Para todo kit, novo ou não. Se chegou há mais de 3 dias, a mensagem já lembra do post. Os 7 dias para cobrar contam a partir da chegada.</small></h2>' + chegou.map(x => linhaInf(x, 'chegou')).join('');
   const cobrar = doTipo().filter(precisaCobrar).sort((a, b) => (a.kitEm < b.kitEm ? 1 : -1)); // kit mais recente primeiro: é quem tem mais chance de postar
   $('#infCobrar').innerHTML = '<h2>Cobrar hoje · ' + cobrar.length + '<small>Kit enviado há 7 dias ou mais, sem post. Quem você marcar como "Cobrei" volta daqui a 3 dias.</small></h2>' +
     (cobrar.length ? cobrar.slice(0, 15).map(x => linhaInf(x, 'cobrar')).join('') + (cobrar.length > 15 ? '<div class="inf-row"><span class="meta">+ ' + (cobrar.length - 15) + ' pessoas. A lista começa pelos kits mais recentes; quem você marca como "Cobrei" sai e abre espaço.</span></div>' : '')
