@@ -324,6 +324,7 @@ button.av{border:0;cursor:pointer;padding:0}
 .full p{color:var(--muted);max-width:46ch;margin:0 auto}
 .skel{height:440px;border-radius:10px;background:linear-gradient(90deg,var(--line2),var(--hover),var(--line2));background-size:200% 100%}
 @media (prefers-reduced-motion:no-preference){.skel{animation:sk 1.4s linear infinite}@keyframes sk{to{background-position:-200% 0}}}
+.resp{color:var(--tx2,#555);font-style:italic}
 </style>
 
 <header class="top"><div class="top-in gut">
@@ -383,6 +384,7 @@ button.av{border:0;cursor:pointer;padding:0}
   <section class="bloco" id="infContratos" hidden></section>
   <section class="bloco" id="infChegou" hidden></section>
   <section class="bloco" id="infCobrar"></section>
+  <section class="bloco" id="infCombinou" hidden></section>
   <div class="pg-top" style="align-items:center"><div class="filtros" id="infEtapas" role="group" aria-label="Etapa do funil"></div>
     <input class="busca" type="search" id="infBusca" placeholder="Buscar nome, @ ou cupom" aria-label="Buscar"></div>
   <section class="bloco" id="infLista"></section>
@@ -1009,11 +1011,14 @@ function precisaCobrar(x) {
   if (x.situacao !== 'ativo' || !x.kitEm || postou(x)) return false;
   if (x.recebidoEm && !x.boasVindasEm) return false; // primeiro vem a mensagem de boas-vindas
   if (diasDesde(baseCobranca(x)) < 7) return false;
+  if (x.voltaEm && diasPara(x.voltaEm) > 0) return false; // combinou uma data: só volta nesse dia
   return !(x.cobradoEm && diasDesde(x.cobradoEm) < 3);
 }
 function primeiroNome(n) { return String(n || '').replace(/\(.*?\)/g, '').trim().split(/\s+/)[0] || ''; }
 function mensagemCobranca(x) {
   const n = primeiroNome(x.nome);
+  if (x.resposta && x.voltaEm)
+    return 'Oi, ' + n + '! Tudo bem? Aqui é a Manu, da HOW 💚\nPassando pra lembrar do post que você comentou 😊 Conseguiu fazer?\nSe precisar de ideia, te mando o briefing da semana. Qualquer coisa, tô por aqui!';
   const d = diasDesde(baseCobranca(x));
   if (x.recebidoEm)
     return 'Oi, ' + n + '! Tudo bem? Aqui é a Manu, da HOW 💚\nSeu kit chegou no dia ' + dm(x.recebidoEm) + '. Já deu pra provar?\n' +
@@ -1066,28 +1071,36 @@ function linhaInf(x, modo) {
   if ((x.arquivos || []).length || x.pastaUrl) fatos.push((x.arquivos || []).length + ' arquivo' + ((x.arquivos || []).length === 1 ? '' : 's') + ' na pasta' + (x.pastaUrl ? ' · <a href="' + esc(x.pastaUrl) + '" target="_blank" rel="noopener">abrir ↗</a>' : ''));
   if (x.contratoFim) { const f = diasPara(x.contratoFim); fatos.push('<span class="' + (f <= 10 ? 'atraso' : '') + '">Contrato ' + (f < 0 ? 'vencido há ' + (-f) + ' dias' : 'acaba em ' + f + ' dias') + '</span>'); }
   if (x.cupom) fatos.push('Cupom ' + esc(x.cupom) + ' · ' + (Number(x.vendas) || 0) + ' venda' + (Number(x.vendas) === 1 ? '' : 's'));
+  if (x.resposta) fatos.push('<span class="resp">💬 “' + esc(x.resposta) + '” · ' + dm(x.respostaEm) + (x.voltaEm ? ' · cobrar ' + (diasPara(x.voltaEm) > 0 ? 'em ' + dm(x.voltaEm) : 'hoje') : '') + '</span>');
   if (x.autorizadoEm) fatos.push('<span style="color:var(--st-ok);font-weight:600">Autorizado até ' + dm(iso(addDays(parse(x.autorizadoEm), 90))) + '</span>');
   let ac = '';
   if (modo === 'chegou') {
     ac = '<button class="mini pri" type="button" data-imsg="' + esc(x.id) + '" data-itipo="boas">' + (S.infMsg === x.id ? 'Copiar de novo' : 'Copiar mensagem') + '</button>' +
       '<button class="mini" type="button" data-iresp="' + esc(x.id) + '">Copiar resposta</button>' +
-      '<button class="mini" type="button" data-iacao="boasvindas" data-iid="' + esc(x.id) + '">Enviei</button>';
+      '<button class="mini" type="button" data-iacao="boasvindas" data-iid="' + esc(x.id) + '">Enviei</button>' +
+      '<button class="mini" type="button" data-iresposta="' + esc(x.id) + '">Anotar resposta</button>';
   } else if (modo === 'contrato') {
     ac = '<button class="mini pri" type="button" data-ieditar="' + esc(x.id) + '">Renovar (editar datas)</button>' +
       '<button class="mini del" type="button" data-iencerrar="' + esc(x.id) + '">Encerrar</button>';
   } else if (modo === 'cobrar') {
     ac = '<button class="mini pri" type="button" data-imsg="' + esc(x.id) + '">' + (S.infMsg === x.id ? 'Copiar de novo' : 'Copiar mensagem') + '</button>' +
       '<button class="mini" type="button" data-iacao="cobrei" data-iid="' + esc(x.id) + '">Cobrei</button>' +
-      '<button class="mini" type="button" data-ipost="' + esc(x.id) + '">Postou</button>';
+      '<button class="mini" type="button" data-ipost="' + esc(x.id) + '">Postou</button>' +
+      '<button class="mini" type="button" data-iresposta="' + esc(x.id) + '">Anotar resposta</button>';
+  } else if (modo === 'combinou') {
+    ac = '<button class="mini" type="button" data-ipost="' + esc(x.id) + '">Postou</button>' +
+      '<button class="mini" type="button" data-iresposta="' + esc(x.id) + '">Mudar resposta</button>';
   } else {
     ac = '<select data-ietapa="' + esc(x.id) + '" aria-label="Etapa de ' + esc(x.nome) + '">' + ETAPAS_INF.map(e => '<option' + (e === x.etapa ? ' selected' : '') + '>' + e + '</option>').join('') + '</select>';
     if (idxEtapa(x.etapa) < idxEtapa('Kit enviado') && !x.kitEm) ac += '<button class="mini pri" type="button" data-iacao="kit" data-iid="' + esc(x.id) + '">Kit enviado</button>';
     if (x.kitEm && !x.recebidoEm && !postou(x)) ac += '<button class="mini" type="button" data-iacao="chegou" data-iid="' + esc(x.id) + '">Chegou</button>';
     ac += '<button class="mini" type="button" data-ipost="' + esc(x.id) + '">Postou</button>';
     if (postou(x) && !x.autorizadoEm) ac += '<button class="mini" type="button" data-iacao="autorizou" data-iid="' + esc(x.id) + '">Autorizou</button>';
+    ac += '<button class="mini" type="button" data-iresposta="' + esc(x.id) + '">Anotar resposta</button>';
     ac += '<button class="mini" type="button" data-ieditar="' + esc(x.id) + '">Editar</button>';
   }
-  const extra = (S.infPost === x.id ? '<div class="linha-post"><input type="url" placeholder="Cole o link do post (Reel, Story, TikTok)" data-ipostlink="' + esc(x.id) + '"><button class="mini pri" type="button" data-ipostok="' + esc(x.id) + '">Salvar post</button><button class="mini" type="button" data-ipostx>Cancelar</button></div>' : '') +
+  const extra = (S.infResp === x.id ? '<div class="linha-post"><input type="text" maxlength="300" placeholder="O que a pessoa respondeu? Ex.: posto na sexta" data-iresptexto="' + esc(x.id) + '" value="' + esc(x.resposta || '') + '"><label class="meta">Cobrar de novo em <input type="date" data-irespdata="' + esc(x.id) + '" value="' + esc(x.voltaEm || '') + '"></label><button class="mini pri" type="button" data-irespok="' + esc(x.id) + '">Salvar</button><button class="mini" type="button" data-irespx>Cancelar</button></div>' : '') +
+    (S.infPost === x.id ? '<div class="linha-post"><input type="url" placeholder="Cole o link do post (Reel, Story, TikTok)" data-ipostlink="' + esc(x.id) + '"><button class="mini pri" type="button" data-ipostok="' + esc(x.id) + '">Salvar post</button><button class="mini" type="button" data-ipostx>Cancelar</button></div>' : '') +
     (modo === 'cobrar' && S.infMsg === x.id ? '<p class="msg">' + esc(mensagemCobranca(x)) + '</p>' : '') +
     (modo === 'chegou' && S.infMsg === x.id ? '<p class="msg">' + esc(msgBoasVindas(x)) + '\n\nQuando responder que chegou tudo certo:\n' + esc(msgResposta()) + '</p>' : '') +
     (modo === 'contrato' ? '<p class="msg">' + contratoResumo(x) + '</p>' : '');
@@ -1113,6 +1126,9 @@ function renderInf() {
   $('#infChegou').hidden = !chegou.length;
   $('#infChegou').innerHTML = '<h2>Kit chegou: confirmar e lembrar do combinado · ' + chegou.length + '<small>Para todo kit, novo ou não. Se chegou há mais de 3 dias, a mensagem já lembra do post. Os 7 dias para cobrar contam a partir da chegada.</small></h2>' + chegou.map(x => linhaInf(x, 'chegou')).join('');
   const cobrar = doTipo().filter(precisaCobrar).sort((a, b) => (a.kitEm < b.kitEm ? 1 : -1)); // kit mais recente primeiro: é quem tem mais chance de postar
+  const combinou = ativos().filter(x => x.voltaEm && diasPara(x.voltaEm) > 0 && !postou(x)).sort((a, b) => a.voltaEm < b.voltaEm ? -1 : 1);
+  $('#infCombinou').hidden = !combinou.length;
+  $('#infCombinou').innerHTML = '<h2>Combinaram uma data · ' + combinou.length + '<small>Quem respondeu e disse quando vai postar. Cada pessoa volta para "Cobrar hoje" no dia anotado, com a resposta dela.</small></h2>' + combinou.map(x => linhaInf(x, 'combinou')).join('');
   $('#infCobrar').innerHTML = '<h2>Cobrar hoje · ' + cobrar.length + '<small>Kit enviado há 7 dias ou mais, sem post. Quem você marcar como "Cobrei" volta daqui a 3 dias.</small></h2>' +
     (cobrar.length ? cobrar.slice(0, 15).map(x => linhaInf(x, 'cobrar')).join('') + (cobrar.length > 15 ? '<div class="inf-row"><span class="meta">+ ' + (cobrar.length - 15) + ' pessoas. A lista começa pelos kits mais recentes; quem você marca como "Cobrei" sai e abre espaço.</span></div>' : '')
       : '<div class="vazio-pg" style="border:0">Ninguém para cobrar hoje.</div>');
@@ -1126,8 +1142,8 @@ function renderInf() {
   $('#infLista').innerHTML = '<h2>' + (S.infEtapa === '' ? 'Todos' : S.infEtapa === '__fora' ? 'Pausados e encerrados' : S.infEtapa) + ' · ' + lista.length + '</h2>' +
     (lista.length ? lista.map(x => linhaInf(x, 'lista')).join('') : '<div class="vazio-pg" style="border:0">' + (S.infs.length ? 'Ninguém aqui.' : 'Nenhuma pessoa ainda. Clique em "+ Adicionar pessoa".') + '</div>');
 }
-async function acaoInf(id, acao, valor, msg) {
-  try { S.infs = await api('acaoInfluenciador', id, acao, valor || ''); S.infPost = null; renderInf(); if (msg) toast(msg); return true; }
+async function acaoInf(id, acao, valor, msg, data) {
+  try { S.infs = await api('acaoInfluenciador', id, acao, valor || '', data || ''); S.infPost = null; renderInf(); if (msg) toast(msg); return true; }
   catch (err) { toast(erroTexto(err)); return false; }
 }
 function abrirInf(id) {
@@ -1202,6 +1218,14 @@ $('#areaInf').addEventListener('click', async e => {
     try { await navigator.clipboard.writeText(m.dataset.itipo === 'boas' ? msgBoasVindas(x) : mensagemCobranca(x)); toast('Mensagem copiada. Cole no WhatsApp de ' + primeiroNome(x.nome) + '.'); }
     catch (err) { toast('Selecione a mensagem e copie à mão.'); }
     return;
+  }
+  const rr = e.target.closest('[data-iresposta]'); if (rr) { S.infResp = rr.dataset.iresposta; S.infPost = null; renderInf(); const i = document.querySelector('[data-iresptexto]'); if (i) i.focus(); return; }
+  if (e.target.closest('[data-irespx]')) { S.infResp = null; renderInf(); return; }
+  const rk = e.target.closest('[data-irespok]');
+  if (rk) {
+    const id = rk.dataset.irespok, txt = document.querySelector('[data-iresptexto="' + CSS.escape(id) + '"]').value.trim(), dt = document.querySelector('[data-irespdata="' + CSS.escape(id) + '"]').value;
+    if (!txt) { toast('Escreva o que a pessoa respondeu.'); return; }
+    S.infResp = null; acaoInf(id, 'resposta', txt, dt ? 'Anotado. Volta para a cobrança em ' + dm(dt) + '.' : 'Resposta anotada.', dt); return;
   }
   const p = e.target.closest('[data-ipost]'); if (p) { S.infPost = p.dataset.ipost; renderInf(); const i = document.querySelector('[data-ipostlink]'); if (i) i.focus(); return; }
   if (e.target.closest('[data-ipostx]')) { S.infPost = null; renderInf(); return; }
