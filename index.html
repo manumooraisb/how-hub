@@ -1635,6 +1635,7 @@ async function iniciar() {
     $('#meAv').textContent = iniciais(S.eu.email); $('#meAv').title = S.eu.nome;
     $('#sync').textContent = 'Sincronizado ' + hora(new Date().toISOString());
     render();
+    if (S.area && S.area !== 'cal') irArea(S.area);   // abriu outra aba antes de os dados chegarem: redesenha com os dados
   } catch (err) {
     const msg = erroTexto(err);
     if (/LOGIN:/.test(err.message)) return;
