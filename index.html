@@ -1112,6 +1112,7 @@ function linhaInf(x, modo) {
     ac += '<button class="mini" type="button" data-iresposta="' + esc(x.id) + '">Anotar resposta</button>';
     ac += '<button class="mini" type="button" data-ieditar="' + esc(x.id) + '">Editar</button>';
   }
+  if (modo !== 'contrato') ac += '<button class="mini" type="button" data-isubir="' + esc(x.id) + '" title="Manda vídeos e fotos direto para a pasta da pessoa no Drive">Subir conteúdo</button>';
   const extra = (S.infResp === x.id ? '<div class="linha-post"><input type="text" maxlength="300" placeholder="O que a pessoa respondeu? Ex.: posto na sexta" data-iresptexto="' + esc(x.id) + '" value="' + esc(x.resposta || '') + '"><label class="meta">Cobrar de novo em <input type="date" data-irespdata="' + esc(x.id) + '" value="' + esc(x.voltaEm || '') + '"></label><button class="mini pri" type="button" data-irespok="' + esc(x.id) + '">Salvar</button><button class="mini" type="button" data-irespx>Cancelar</button></div>' : '') +
     (S.infPost === x.id ? '<div class="linha-post"><input type="url" placeholder="Cole o link do post (Reel, Story, TikTok)" data-ipostlink="' + esc(x.id) + '"><button class="mini pri" type="button" data-ipostok="' + esc(x.id) + '">Salvar post</button><button class="mini" type="button" data-ipostx>Cancelar</button></div>' : '') +
     (modo === 'cobrar' && S.infMsg === x.id ? '<p class="msg">' + esc(mensagemCobranca(x)) + '</p>' : '') +
@@ -1158,6 +1159,43 @@ function renderInf() {
     .sort((a, b) => (a.kitEm || '9') < (b.kitEm || '9') ? -1 : (a.kitEm || '9') > (b.kitEm || '9') ? 1 : a.nome.localeCompare(b.nome, 'pt'));
   $('#infLista').innerHTML = '<h2>' + (S.infEtapa === '' ? 'Todos' : S.infEtapa === '__fora' ? 'Pausados e encerrados' : S.infEtapa) + ' · ' + lista.length + '</h2>' +
     (lista.length ? lista.map(x => linhaInf(x, 'lista')).join('') : '<div class="vazio-pg" style="border:0">' + (S.infs.length ? 'Ninguém aqui.' : 'Nenhuma pessoa ainda. Clique em "+ Adicionar pessoa".') + '</div>');
+}
+/* Subir conteúdo: o servidor abre o envio na pasta da pessoa e o arquivo vai do navegador direto para o Google Drive. */
+function enviarParaDrive(url, f, aoProgredir) {
+  return new Promise((ok, falha) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open('PUT', url);
+    xhr.setRequestHeader('Content-Type', f.type);
+    xhr.upload.onprogress = ev => { if (ev.lengthComputable) aoProgredir(ev.loaded / ev.total); };
+    xhr.onload = () => { if (xhr.status >= 200 && xhr.status < 300) { try { ok(JSON.parse(xhr.responseText)); } catch (e) { falha(new Error('O Drive não confirmou o arquivo.')); } } else falha(new Error('O Drive recusou o arquivo (' + xhr.status + ').')); };
+    xhr.onerror = () => falha(new Error('A conexão caiu no meio do envio. Tente de novo.'));
+    xhr.send(f);
+  });
+}
+function subirConteudo(id, botao) {
+  const x = S.infs.find(i => i.id === id); if (!x) return;
+  const inp = document.createElement('input');
+  inp.type = 'file'; inp.multiple = true; inp.accept = 'video/*,image/*';
+  inp.onchange = async () => {
+    const arqs = [...inp.files]; if (!arqs.length) return;
+    let feitos = 0;
+    S.subindo = true; botao.disabled = true;
+    try {
+      for (const f of arqs) {
+        const rotulo = (arqs.length > 1 ? (feitos + 1) + '/' + arqs.length + ' · ' : '');
+        botao.textContent = rotulo + 'Abrindo…';
+        const s = await api('iniciarUploadInf', id, f.name, f.type || 'video/mp4', f.size, location.origin);
+        const r = await enviarParaDrive(s.url, f, p => { botao.textContent = rotulo + 'Enviando ' + Math.round(p * 100) + '%'; });
+        botao.textContent = rotulo + 'Registrando…';
+        S.infs = await api('concluirUploadInf', id, r.id);
+        feitos++;
+      }
+      toast(feitos + (feitos > 1 ? ' arquivos foram' : ' arquivo foi') + ' para a pasta de ' + primeiroNome(x.nome) + ' no Drive');
+    } catch (err) {
+      toast((feitos ? feitos + ' enviado(s). ' : '') + erroTexto(err));
+    } finally { S.subindo = false; renderInf(); }
+  };
+  inp.click();
 }
 async function acaoInf(id, acao, valor, msg, data) {
   try { S.infs = await api('acaoInfluenciador', id, acao, valor || '', data || ''); S.infPost = null; renderInf(); if (msg) toast(msg); return true; }
@@ -1245,6 +1283,7 @@ $('#areaInf').addEventListener('click', async e => {
     if (!txt) { toast('Escreva o que a pessoa respondeu.'); return; }
     S.infResp = null; acaoInf(id, 'resposta', txt, dt ? 'Anotado. Volta para a cobrança em ' + dm(dt) + '.' : 'Resposta anotada.', dt); return;
   }
+  const sb = e.target.closest('[data-isubir]'); if (sb) { subirConteudo(sb.dataset.isubir, sb); return; }
   const p = e.target.closest('[data-ipost]'); if (p) { p.disabled = true; acaoInf(p.dataset.ipost, 'post', '', 'Post registrado'); return; }
   if (e.target.closest('[data-ipostx]')) { S.infPost = null; renderInf(); return; }
   const ok = e.target.closest('[data-ipostok]');
@@ -1596,7 +1635,7 @@ async function sincronizar() {
     S.agora = r.agora; S.equipe = r.equipe; S.coments = r.comentarios || S.coments;
     const digitando = document.activeElement && /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName);
     if (r.referencias && JSON.stringify(r.referencias) !== JSON.stringify(S.refs)) { S.refs = r.referencias; if (S.area === 'refs' && !digitando && !S.virando) renderRefs(); }
-    if (r.influenciadores && JSON.stringify(r.influenciadores) !== JSON.stringify(S.infs)) { S.infs = r.influenciadores; if (S.area === 'inf' && !digitando && !S.infPost && !document.querySelector('.modal.inf')) renderInf(); }
+    if (r.influenciadores && JSON.stringify(r.influenciadores) !== JSON.stringify(S.infs)) { S.infs = r.influenciadores; if (S.area === 'inf' && !digitando && !S.infPost && !S.subindo && !document.querySelector('.modal.inf')) renderInf(); }
     if (r.ideias && JSON.stringify(r.ideias) !== JSON.stringify(S.ideias)) { S.ideias = r.ideias; if (S.area === 'banco' && !digitando && !S.virando && !document.querySelector('.modal.larga')) renderBanco(); }
     if (r.recebidos && JSON.stringify(r.recebidos) !== JSON.stringify(S.receb)) { S.receb = r.recebidos; if (S.area === 'receb' && !digitando && !S.virando) renderReceb(); }
     let mudou = false;
