@@ -1027,7 +1027,6 @@ function mensagemCobranca(x) {
   const n = primeiroNome(x.nome);
   if (x.resposta && x.voltaEm)
     return 'Oi, ' + n + '! Tudo bem? Aqui é a Manu, da HOW 💚\nPassando pra lembrar do post que você comentou 😊 Conseguiu fazer? Se já postou, ' + ondeMandar(x) + ' 💚\nSe precisar de ideia, te mando o briefing da semana. Qualquer coisa, tô por aqui!';
-  const d = diasDesde(baseCobranca(x));
   if (x.recebidoEm)
     return 'Oi, ' + n + '! Tudo bem? Aqui é a Manu, da HOW 💚\nSeu kit chegou no dia ' + dm(x.recebidoEm) + '. Já deu pra provar?\n' +
       'A gente ia amar ver você usando no dia a dia! ' + pedidoPost(x) + '\n' +
@@ -1036,9 +1035,6 @@ function mensagemCobranca(x) {
     return 'Oi, ' + n + '! Tudo bem? Aqui é a Manu, da HOW 💚\nSeu kit saiu daqui no dia ' + dm(x.kitEm) + ' e quero ter certeza de que chegou certinho. Já recebeu?\n' +
       'Se já chegou, a gente ia amar ver você usando no dia a dia! ' + pedidoPost(x) + '\n' +
       'Quando postar, ' + ondeMandar(x) + ' 💚\nSe ainda não chegou, me avisa que eu vejo com a transportadora!';
-  if (d > 30)
-    return 'Oi, ' + n + '! Tudo bem? Aqui é a Manu, da HOW 💚\nEntrei agora no time e estou falando com todo mundo que recebeu kit. Você curtiu o HOW?\n' +
-      'Se fizer sentido pra você, a gente ia amar um Reel ou uns Stories marcando @wearehow__. Te mando o briefing da semana com umas ideias, pode ser?';
   return 'Oi, ' + n + '! Tudo bem? Aqui é a Manu, da HOW 💚\nSeu kit saiu no dia ' + dm(x.kitEm) + '. Já deu pra provar?\n' +
     'A gente ia amar ver você usando no dia a dia! ' + pedidoPost(x) + '\n' +
     'Quando postar, ' + ondeMandar(x) + ' 💚\nSe quiser ideia, te mando o briefing da semana. Qualquer coisa, tô por aqui!';
