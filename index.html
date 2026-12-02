@@ -325,6 +325,7 @@ button.av{border:0;cursor:pointer;padding:0}
 .skel{height:440px;border-radius:10px;background:linear-gradient(90deg,var(--line2),var(--hover),var(--line2));background-size:200% 100%}
 @media (prefers-reduced-motion:no-preference){.skel{animation:sk 1.4s linear infinite}@keyframes sk{to{background-position:-200% 0}}}
 .resp{color:var(--tx2,#555);font-style:italic}
+.so-busca { display: none !important; }
 </style>
 
 <header class="top"><div class="top-in gut">
@@ -379,6 +380,7 @@ button.av{border:0;cursor:pointer;padding:0}
     <p>Do kit ao vídeo autorizado. Quem cobrar hoje, em que etapa cada pessoa está e o placar da semana contra a meta de dezembro.</p></div>
     <div class="row"><button class="btn sec" type="button" id="infPastas">Ler pastas do Drive</button><button class="btn" type="button" id="novoInf">+ Adicionar pessoa</button></div></div>
   <div class="pg-top" style="align-items:center"><div class="seg" id="infTipos" role="group" aria-label="Tipo"></div>
+    <input class="busca" type="search" id="infBusca" placeholder="🔍 Buscar influenciador: nome, @ ou cupom" aria-label="Buscar influenciador" style="flex:1;min-width:220px;max-width:360px">
     <span class="meta" id="infPastasInfo"></span></div>
   <div class="placar" id="infPlacar"></div>
   <section class="bloco" id="infContratos" hidden></section>
@@ -386,8 +388,7 @@ button.av{border:0;cursor:pointer;padding:0}
   <section class="bloco" id="infCobrar"></section>
   <section class="bloco" id="infAguardando" hidden></section>
   <section class="bloco" id="infCombinou" hidden></section>
-  <div class="pg-top" style="align-items:center"><div class="filtros" id="infEtapas" role="group" aria-label="Etapa do funil"></div>
-    <input class="busca" type="search" id="infBusca" placeholder="Buscar nome, @ ou cupom" aria-label="Buscar"></div>
+  <div class="pg-top" id="infEtapasLinha" style="align-items:center"><div class="filtros" id="infEtapas" role="group" aria-label="Etapa do funil"></div></div>
   <section class="bloco" id="infLista"></section>
   <p class="privado">CPF, celular, e-mail e endereço não ficam aqui: eles continuam só na planilha do Gustavo.</p>
 </main>
@@ -1150,12 +1151,14 @@ function renderInf() {
   const at = ativos();
   const tabs = ETAPAS_INF.map(e => [e, e, at.filter(x => x.etapa === e).length]).concat([['__fora', 'Pausados e encerrados', doTipo().filter(x => x.situacao !== 'ativo').length], ['', 'Todos', doTipo().length]]);
   $('#infEtapas').innerHTML = tabs.map(t => '<button type="button" data-ietab="' + esc(t[0]) + '" aria-pressed="' + (t[0] === S.infEtapa) + '">' + t[1] + ' · ' + t[2] + '</button>').join('');
-  const q = S.infBusca.trim().toLowerCase();
-  const lista = doTipo().filter(x => (S.infEtapa === '' ? true : S.infEtapa === '__fora' ? x.situacao !== 'ativo' : x.situacao === 'ativo' && x.etapa === S.infEtapa) &&
+  const q = S.infBusca.trim().toLowerCase().replace(/^@/, '');
+  // buscando: some o resto da tela e a busca olha todo mundo, de qualquer etapa
+  ['#infPlacar', '#infContratos', '#infChegou', '#infCobrar', '#infAguardando', '#infCombinou', '#infEtapasLinha'].forEach(sel => $(sel).classList.toggle('so-busca', !!q));
+  const lista = doTipo().filter(x => (q || S.infEtapa === '' ? true : S.infEtapa === '__fora' ? x.situacao !== 'ativo' : x.situacao === 'ativo' && x.etapa === S.infEtapa) &&
     (!q || [x.nome, x.instagram, x.tiktok, x.cupom].join(' ').toLowerCase().includes(q)))
     .sort((a, b) => (a.kitEm || '9') < (b.kitEm || '9') ? -1 : (a.kitEm || '9') > (b.kitEm || '9') ? 1 : a.nome.localeCompare(b.nome, 'pt'));
-  $('#infLista').innerHTML = '<h2>' + (S.infEtapa === '' ? 'Todos' : S.infEtapa === '__fora' ? 'Pausados e encerrados' : S.infEtapa) + ' · ' + lista.length + '</h2>' +
-    (lista.length ? lista.map(x => linhaInf(x, 'lista')).join('') : '<div class="vazio-pg" style="border:0">' + (S.infs.length ? 'Ninguém aqui.' : 'Nenhuma pessoa ainda. Clique em "+ Adicionar pessoa".') + '</div>');
+  $('#infLista').innerHTML = '<h2>' + (q ? 'Busca: “' + esc(S.infBusca.trim()) + '”' : S.infEtapa === '' ? 'Todos' : S.infEtapa === '__fora' ? 'Pausados e encerrados' : S.infEtapa) + ' · ' + lista.length + '</h2>' +
+    (lista.length ? lista.map(x => linhaInf(x, 'lista')).join('') : '<div class="vazio-pg" style="border:0">' + (q ? 'Ninguém com esse nome, @ ou cupom.' : S.infs.length ? 'Ninguém aqui.' : 'Nenhuma pessoa ainda. Clique em "+ Adicionar pessoa".') + '</div>');
 }
 /* Subir conteúdo: o servidor abre o envio na pasta da pessoa e o arquivo vai do navegador direto para o Google Drive. */
 function enviarParaDrive(url, f, aoProgredir) {
