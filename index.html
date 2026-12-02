@@ -1074,7 +1074,7 @@ function linhaInf(x, modo) {
   if (x.kitEm) fatos.push('Kit ' + dm(x.kitEm) + (d != null ? ' · <span class="' + (d >= 15 && !postou(x) ? 'atraso' : '') + '">há ' + d + ' dias</span>' : ''));
   if (x.recebidoEm) fatos.push('Chegou ' + dm(x.recebidoEm));
   else if (/aguardando/i.test(x.entrega || '')) fatos.push('<span class="atraso">Entrega: ' + esc(x.entrega) + '</span>');
-  if ((x.posts || []).length) fatos.push((x.posts.length) + ' post' + (x.posts.length > 1 ? 's' : '') + ' · <a href="' + esc(x.posts[x.posts.length - 1].url) + '" target="_blank" rel="noopener">último ↗</a>');
+  if ((x.posts || []).length) fatos.push((x.posts.length) + ' post' + (x.posts.length > 1 ? 's' : '') + (x.posts[x.posts.length - 1].url ? ' · <a href="' + esc(x.posts[x.posts.length - 1].url) + '" target="_blank" rel="noopener">último ↗</a>' : ''));
   if ((x.arquivos || []).length || x.pastaUrl) fatos.push((x.arquivos || []).length + ' arquivo' + ((x.arquivos || []).length === 1 ? '' : 's') + ' na pasta' + (x.pastaUrl ? ' · <a href="' + esc(x.pastaUrl) + '" target="_blank" rel="noopener">abrir ↗</a>' : ''));
   if (x.contratoFim) { const f = diasPara(x.contratoFim); fatos.push('<span class="' + (f <= 10 ? 'atraso' : '') + '">Contrato ' + (f < 0 ? 'vencido há ' + (-f) + ' dias' : 'acaba em ' + f + ' dias') + '</span>'); }
   if (x.cupom) fatos.push('Cupom ' + esc(x.cupom) + ' · ' + (Number(x.vendas) || 0) + ' venda' + (Number(x.vendas) === 1 ? '' : 's'));
@@ -1188,7 +1188,7 @@ function abrirInf(id) {
     '<label for="fVen">Vendas</label>' + inp('fVen', x.vendas, 'number') +
     '<label for="fAut">Autorizado em</label>' + inp('fAut', x.autorizadoEm, 'date') +
     '<label for="fAco">Acordo</label>' + inp('fAco', x.acordo) + '</div>' +
-    ((x.posts || []).length ? '<div class="campo"><label>Posts</label><div class="anexos">' + x.posts.map(p => '<div class="anx"><span class="k">' + (p.em ? dm(p.em) : 'antes de 17/11') + '</span><a href="' + esc(p.url) + '" target="_blank" rel="noopener">' + esc(p.url.replace(/^https?:\/\//, '')) + '</a></div>').join('') + '</div></div>' : '') +
+    ((x.posts || []).length ? '<div class="campo"><label>Posts</label><div class="anexos">' + x.posts.map(p => '<div class="anx"><span class="k">' + (p.em ? dm(p.em) : 'antes de 17/11') + '</span>' + (p.url ? '<a href="' + esc(p.url) + '" target="_blank" rel="noopener">' + esc(p.url.replace(/^https?:\/\//, '')) + '</a>' : 'marcado no app, sem link') + '</div>').join('') + '</div></div>' : '') +
     ((x.arquivos || []).length ? '<div class="campo"><label>Arquivos na pasta · ' + x.arquivos.length + '</label><div class="anexos">' + x.arquivos.slice(-8).reverse().map(a => '<div class="anx"><span class="k">' + dm(a.em) + '</span><a href="' + esc(a.url) + '" target="_blank" rel="noopener">' + esc(a.nome) + '</a></div>').join('') + '</div></div>' : '') +
     '<div class="campo"><label for="fObs">Observações</label><textarea id="fObs">' + esc(x.observacoes) + '</textarea></div>' +
     '<p class="privado" style="margin:0">Não escreva CPF, celular, e-mail ou endereço aqui. Se escrever, o app apaga.</p>' +
@@ -1243,7 +1243,7 @@ $('#areaInf').addEventListener('click', async e => {
     if (!txt) { toast('Escreva o que a pessoa respondeu.'); return; }
     S.infResp = null; acaoInf(id, 'resposta', txt, dt ? 'Anotado. Volta para a cobrança em ' + dm(dt) + '.' : 'Resposta anotada.', dt); return;
   }
-  const p = e.target.closest('[data-ipost]'); if (p) { S.infPost = p.dataset.ipost; renderInf(); const i = document.querySelector('[data-ipostlink]'); if (i) i.focus(); return; }
+  const p = e.target.closest('[data-ipost]'); if (p) { p.disabled = true; acaoInf(p.dataset.ipost, 'post', '', 'Post registrado'); return; }
   if (e.target.closest('[data-ipostx]')) { S.infPost = null; renderInf(); return; }
   const ok = e.target.closest('[data-ipostok]');
   if (ok) { const id = ok.dataset.ipostok; acaoInf(id, 'post', document.querySelector('[data-ipostlink="' + CSS.escape(id) + '"]').value, 'Post registrado'); return; }
