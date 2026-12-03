@@ -384,6 +384,7 @@ button.av{border:0;cursor:pointer;padding:0}
     <span class="meta" id="infPastasInfo"></span></div>
   <div class="placar" id="infPlacar"></div>
   <section class="bloco" id="infContratos" hidden></section>
+  <section class="bloco" id="infNovidades" hidden></section>
   <section class="bloco" id="infChegou" hidden></section>
   <section class="bloco" id="infCobrar"></section>
   <section class="bloco" id="infAguardando" hidden></section>
@@ -1134,6 +1135,17 @@ function renderInf() {
   const venc = doTipo().filter(x => x.situacao === 'ativo' && x.contratoFim && diasPara(x.contratoFim) <= 45 && diasPara(x.contratoFim) >= -30).sort((a, b) => (a.contratoFim < b.contratoFim ? -1 : 1));
   $('#infContratos').hidden = !venc.length;
   $('#infContratos').innerHTML = '<h2>Contratos vencendo · ' + venc.length + '<small>Faltam 45 dias ou menos. Veja o que a pessoa entregou e decida renovar ou encerrar.</small></h2>' + venc.map(x => linhaInf(x, 'contrato')).join('');
+  // quem entregou nos últimos 3 dias: posts/Stories (o Claude registra todo dia útil às 13h) e arquivos na pasta
+  const limNov = iso(addDays(parse(hojeIso()), -3));
+  const ultimo = o => o.ps.concat(o.as).map(p => p.em).sort().pop();
+  const nov = doTipo().map(x => ({ x, ps: (x.posts || []).filter(p => p.em && p.em >= limNov), as: (x.arquivos || []).filter(a => a.em && a.em >= limNov) }))
+    .filter(o => o.ps.length || o.as.length).sort((a, b) => ultimo(a) < ultimo(b) ? 1 : -1);
+  const tipoPost = u => /\/stories\//.test(u) ? 'Story' : /\/reel\//.test(u) ? 'Reel' : 'Post';
+  $('#infNovidades').hidden = !nov.length;
+  $('#infNovidades').innerHTML = '<h2>Quem entregou nos últimos 3 dias · ' + nov.length + '<small>Posts e Stories que marcaram a HOW (o Claude confere todo dia útil às 13h e registra aqui) e arquivos que caíram na pasta do Drive.</small></h2>' +
+    nov.map(o => '<div style="padding:6px 0;border-bottom:1px solid rgba(127,127,127,.2)"><b>' + esc(o.x.nome) + '</b>' + (o.x.instagram ? ' <span class="meta">@' + esc(o.x.instagram) + '</span>' : '') + ' · ' +
+      o.ps.map(p => (p.url ? '<a href="' + esc(p.url) + '" target="_blank" rel="noopener">' + tipoPost(p.url) + ' ' + dm(p.em) + ' ↗</a>' : 'Post ' + dm(p.em)) + (p.por === 'claude' ? ' <span class="meta">(Claude)</span>' : '')).join(' · ') +
+      (o.as.length ? (o.ps.length ? ' · ' : '') + '📁 ' + o.as.length + ' arquivo' + (o.as.length > 1 ? 's' : '') + ' na pasta' : '') + '</div>').join('');
   const chegou = doTipo().filter(x => x.situacao === 'ativo' && x.recebidoEm && !x.boasVindasEm && !postou(x)).sort((a, b) => (a.recebidoEm < b.recebidoEm ? 1 : -1));
   $('#infChegou').hidden = !chegou.length;
   $('#infChegou').innerHTML = '<h2>Kit chegou: confirmar e lembrar do combinado · ' + chegou.length + '<small>Para todo kit, novo ou não. Se chegou há mais de 3 dias, a mensagem já lembra do post. Os 7 dias para cobrar contam a partir da chegada.</small></h2>' + chegou.map(x => linhaInf(x, 'chegou')).join('');
@@ -1153,7 +1165,7 @@ function renderInf() {
   $('#infEtapas').innerHTML = tabs.map(t => '<button type="button" data-ietab="' + esc(t[0]) + '" aria-pressed="' + (t[0] === S.infEtapa) + '">' + t[1] + ' · ' + t[2] + '</button>').join('');
   const q = S.infBusca.trim().toLowerCase().replace(/^@/, '');
   // buscando: some o resto da tela e a busca olha todo mundo, de qualquer etapa
-  ['#infPlacar', '#infContratos', '#infChegou', '#infCobrar', '#infAguardando', '#infCombinou', '#infEtapasLinha'].forEach(sel => $(sel).classList.toggle('so-busca', !!q));
+  ['#infPlacar', '#infContratos', '#infNovidades', '#infChegou', '#infCobrar', '#infAguardando', '#infCombinou', '#infEtapasLinha'].forEach(sel => $(sel).classList.toggle('so-busca', !!q));
   const lista = doTipo().filter(x => (q || S.infEtapa === '' ? true : S.infEtapa === '__fora' ? x.situacao !== 'ativo' : x.situacao === 'ativo' && x.etapa === S.infEtapa) &&
     (!q || [x.nome, x.instagram, x.tiktok, x.cupom].join(' ').toLowerCase().includes(q)))
     .sort((a, b) => (a.kitEm || '9') < (b.kitEm || '9') ? -1 : (a.kitEm || '9') > (b.kitEm || '9') ? 1 : a.nome.localeCompare(b.nome, 'pt'));
