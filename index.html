@@ -1014,7 +1014,7 @@ function precisaCobrar(x) {
   if (x.recebidoEm && !x.boasVindasEm) return false; // primeiro vem a mensagem de boas-vindas
   if (diasDesde(baseCobranca(x)) < 7) return false;
   if (x.voltaEm && diasPara(x.voltaEm) > 0) return false; // combinou uma data: só volta nesse dia
-  return !(x.cobradoEm && diasDesde(x.cobradoEm) < 3);
+  return !(x.cobradoEm && diasDesde(x.cobradoEm) < 5);
 }
 const REDES = ['Instagram', 'TikTok', 'Os dois'];
 const redeDe = x => x.rede || (x.tiktok && x.instagram ? 'Os dois' : x.tiktok ? 'TikTok' : 'Instagram');
@@ -1138,14 +1138,14 @@ function renderInf() {
   $('#infChegou').hidden = !chegou.length;
   $('#infChegou').innerHTML = '<h2>Kit chegou: confirmar e lembrar do combinado · ' + chegou.length + '<small>Para todo kit, novo ou não. Se chegou há mais de 3 dias, a mensagem já lembra do post. Os 7 dias para cobrar contam a partir da chegada.</small></h2>' + chegou.map(x => linhaInf(x, 'chegou')).join('');
   const cobrar = doTipo().filter(precisaCobrar).sort((a, b) => (a.kitEm < b.kitEm ? 1 : -1)); // kit mais recente primeiro: é quem tem mais chance de postar
-  const aguardando = ativos().filter(x => x.cobradoEm && diasDesde(x.cobradoEm) < 3 && !postou(x) && !(x.voltaEm && diasPara(x.voltaEm) > 0) && !(x.respostaEm && x.respostaEm >= x.cobradoEm))
+  const aguardando = ativos().filter(x => x.cobradoEm && diasDesde(x.cobradoEm) < 5 && !postou(x) && !(x.voltaEm && diasPara(x.voltaEm) > 0) && !(x.respostaEm && x.respostaEm >= x.cobradoEm))
     .sort((a, b) => a.cobradoEm < b.cobradoEm ? 1 : -1);
   $('#infAguardando').hidden = !aguardando.length;
-  $('#infAguardando').innerHTML = '<h2>Cobrei, esperando resposta · ' + aguardando.length + '<small>Quem você cobrou nos últimos 3 dias. Quando a pessoa responder no WhatsApp, clique em "Anotar resposta". Quem não responder volta para "Cobrar hoje".</small></h2>' + aguardando.map(x => linhaInf(x, 'aguardando')).join('');
+  $('#infAguardando').innerHTML = '<h2>Cobrei, esperando resposta · ' + aguardando.length + '<small>Quem você cobrou nos últimos 5 dias. Não precisa anotar resposta: depois de 5 dias a pessoa volta sozinha para "Cobrar hoje" (se ainda não tiver postado).</small></h2>' + aguardando.map(x => linhaInf(x, 'aguardando')).join('');
   const combinou = ativos().filter(x => x.voltaEm && diasPara(x.voltaEm) > 0 && !postou(x)).sort((a, b) => a.voltaEm < b.voltaEm ? -1 : 1);
   $('#infCombinou').hidden = !combinou.length;
   $('#infCombinou').innerHTML = '<h2>Combinaram uma data · ' + combinou.length + '<small>Quem respondeu e disse quando vai postar. Cada pessoa volta para "Cobrar hoje" no dia anotado, com a resposta dela.</small></h2>' + combinou.map(x => linhaInf(x, 'combinou')).join('');
-  $('#infCobrar').innerHTML = '<h2>Cobrar hoje · ' + cobrar.length + '<small>Kit enviado há 7 dias ou mais, sem post. Quem você marcar como "Cobrei" volta daqui a 3 dias.</small></h2>' +
+  $('#infCobrar').innerHTML = '<h2>Cobrar hoje · ' + cobrar.length + '<small>Kit enviado há 7 dias ou mais, sem post. Quem você marcar como "Cobrei" volta daqui a 5 dias.</small></h2>' +
     (cobrar.length ? cobrar.slice(0, 15).map(x => linhaInf(x, 'cobrar')).join('') + (cobrar.length > 15 ? '<div class="inf-row"><span class="meta">+ ' + (cobrar.length - 15) + ' pessoas. A lista começa pelos kits mais recentes; quem você marca como "Cobrei" sai e abre espaço.</span></div>' : '')
       : '<div class="vazio-pg" style="border:0">Ninguém para cobrar hoje.</div>');
   const at = ativos();
