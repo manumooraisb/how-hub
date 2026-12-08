@@ -1025,8 +1025,13 @@ const pedidoPost = x => ({ Instagram: 'Consegue postar um Reel ou uns Stories ma
 const selRede = x => '<select data-irede="' + esc(x.id) + '" aria-label="Rede principal de ' + esc(x.nome) + '" title="Rede principal">' + REDES.map(r => '<option' + (r === redeDe(x) ? ' selected' : '') + '>' + r + '</option>').join('') + '</select>';
 const ondeMandar = x => x.pastaUrl ? 'sobe os vídeos e fotos nesta pasta, que já fica direto com a gente: ' + x.pastaUrl : 'me manda os conteúdos por aqui';
 function primeiroNome(n) { return String(n || '').replace(/\(.*?\)/g, '').trim().split(/\s+/)[0] || ''; }
-function mensagemCobranca(x) {
+const pastaLinha = x => x.pastaUrl ? 'sobe o arquivo nessa pasta (o do celular, sem texto nem figurinha):\n' + x.pastaUrl : 'me manda os conteúdos por aqui';
+function mensagemCobranca(x, tipo) {
   const n = primeiroNome(x.nome);
+  if (tipo === 'prometeu')
+    return 'Oi, ' + n + '! Passando só pra lembrar do post que a gente combinou 💚\nQuando sair, ' + pastaLinha(x) + '\nSe quiser ideia, te mando o briefing da semana. Obrigada! 💚';
+  if (x.cobradoEm) // já foi cobrado antes: segunda cobrança
+    return 'Oi, ' + n + '! Tudo bem? Aqui é a Manu, da HOW 💚\nTe chamei semana passada e acho que minha mensagem se perdeu por aí 😊\nConseguiu provar o kit? Me conta o que achou!\nQuando postar marcando @wearehow__, ' + pastaLinha(x) + '\nE lembra que em dezembro seu cupom tá valendo comissão, então cada post é uma chance de vender 💚';
   if (x.resposta && x.voltaEm)
     return 'Oi, ' + n + '! Tudo bem? Aqui é a Manu, da HOW 💚\nPassando pra lembrar do post que você comentou 😊 Conseguiu fazer? Se já postou, ' + ondeMandar(x) + ' 💚\nSe precisar de ideia, te mando o briefing da semana. Qualquer coisa, tô por aqui!';
   if (x.recebidoEm)
@@ -1092,7 +1097,8 @@ function linhaInf(x, modo) {
     ac = '<button class="mini pri" type="button" data-ieditar="' + esc(x.id) + '">Renovar (editar datas)</button>' +
       '<button class="mini del" type="button" data-iencerrar="' + esc(x.id) + '">Encerrar</button>';
   } else if (modo === 'cobrar') {
-    ac = selRede(x) + '<button class="mini pri" type="button" data-imsg="' + esc(x.id) + '">' + (S.infMsg === x.id ? 'Copiar de novo' : 'Copiar mensagem') + '</button>' +
+    ac = selRede(x) + '<button class="mini pri" type="button" data-imsg="' + esc(x.id) + '">' + (S.infMsg === x.id ? 'Copiar de novo' : (x.cobradoEm ? 'Copiar: não respondeu' : 'Copiar mensagem')) + '</button>' +
+      '<button class="mini" type="button" data-imsg="' + esc(x.id) + '" data-itipo="prometeu">Copiar: prometeu postar</button>' +
       '<button class="mini" type="button" data-iacao="cobrei" data-iid="' + esc(x.id) + '">Cobrei</button>' +
       '<button class="mini" type="button" data-ipost="' + esc(x.id) + '">Postou</button>' +
       '<button class="mini" type="button" data-iresposta="' + esc(x.id) + '">Anotar resposta</button>';
@@ -1114,7 +1120,7 @@ function linhaInf(x, modo) {
   if (modo !== 'contrato') ac += '<button class="mini" type="button" data-isubir="' + esc(x.id) + '" title="Manda vídeos e fotos direto para a pasta da pessoa no Drive">Subir conteúdo</button>';
   const extra = (S.infResp === x.id ? '<div class="linha-post"><input type="text" maxlength="300" placeholder="O que a pessoa respondeu? Ex.: posto na sexta" data-iresptexto="' + esc(x.id) + '" value="' + esc(x.resposta || '') + '"><label class="meta">Cobrar de novo em <input type="date" data-irespdata="' + esc(x.id) + '" value="' + esc(x.voltaEm || '') + '"></label><button class="mini pri" type="button" data-irespok="' + esc(x.id) + '">Salvar</button><button class="mini" type="button" data-irespx>Cancelar</button></div>' : '') +
     (S.infPost === x.id ? '<div class="linha-post"><input type="url" placeholder="Cole o link do post (Reel, Story, TikTok)" data-ipostlink="' + esc(x.id) + '"><button class="mini pri" type="button" data-ipostok="' + esc(x.id) + '">Salvar post</button><button class="mini" type="button" data-ipostx>Cancelar</button></div>' : '') +
-    (modo === 'cobrar' && S.infMsg === x.id ? '<p class="msg">' + esc(mensagemCobranca(x)) + '</p>' : '') +
+    (modo === 'cobrar' && S.infMsg === x.id ? '<p class="msg">' + esc(mensagemCobranca(x, S.infMsgTipo)) + '</p>' : '') +
     (modo === 'chegou' && S.infMsg === x.id ? '<p class="msg">' + esc(msgBoasVindas(x)) + '\n\nQuando responder que chegou tudo certo:\n' + esc(msgResposta()) + '</p>' : '') +
     (modo === 'contrato' ? '<p class="msg">' + contratoResumo(x) + '</p>' : '');
   return '<div class="inf-row"><div class="nm">' + esc(x.nome) + '<small>' + [ig, tt, esc(x.tamanho || '')].filter(Boolean).join(' · ') + '</small></div>' +
@@ -1282,8 +1288,8 @@ $('#areaInf').addEventListener('click', async e => {
   const ed = e.target.closest('[data-ieditar]'); if (ed) { abrirInf(ed.dataset.ieditar); return; }
   const m = e.target.closest('[data-imsg]');
   if (m) {
-    const x = S.infs.find(i => i.id === m.dataset.imsg); S.infMsg = x.id; renderInf();
-    try { await navigator.clipboard.writeText(m.dataset.itipo === 'boas' ? msgBoasVindas(x) : mensagemCobranca(x)); toast('Mensagem copiada. Cole no WhatsApp de ' + primeiroNome(x.nome) + '.'); }
+    const x = S.infs.find(i => i.id === m.dataset.imsg); S.infMsg = x.id; S.infMsgTipo = m.dataset.itipo; renderInf();
+    try { await navigator.clipboard.writeText(m.dataset.itipo === 'boas' ? msgBoasVindas(x) : mensagemCobranca(x, m.dataset.itipo)); toast('Mensagem copiada. Cole no WhatsApp de ' + primeiroNome(x.nome) + '.'); }
     catch (err) { toast('Selecione a mensagem e copie à mão.'); }
     return;
   }
